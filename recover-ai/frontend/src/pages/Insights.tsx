@@ -1,7 +1,7 @@
-import React, { useLayoutEffect, useMemo } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { mockChartData } from '../data/mockRecoveryData';
-import { useSimulation } from '../context/RecoverySimulationContext';
+import { useRecoveryEventSimulator } from '../hooks/useRecoveryEventSimulator';
 import gsap from 'gsap';
 
 const failureCauses = [
@@ -32,50 +32,12 @@ const unrecoveredDetailed = [
 ];
 
 export const Insights: React.FC = () => {
-  const { activeEvents, totalRecovered } = useSimulation();
-
   useLayoutEffect(() => {
     const tl = gsap.timeline();
     gsap.set('.insights-grid > *', { opacity: 0, y: 20 });
     tl.to('.insights-grid > *', { opacity: 1, y: 0, duration: 0.5, stagger: 0.1, ease: 'power2.out' });
   }, []);
-
-  const dynamicStats = useMemo(() => {
-    let recoveredCount = 71; // base
-    let attempted = 103; // base
-    let totalPayments = 128; // base
-    let notRecovered = 32; // base
-    let stoppedByLimit = 8; // base
-    
-    // Add live events data
-    activeEvents.forEach(evt => {
-       if (evt.currentStage === 'DASHBOARD' || evt.currentStage === 'OUTCOME') {
-          attempted++;
-          totalPayments++;
-          if (evt.outcomeStatus === 'RECOVERED') {
-             recoveredCount++;
-          } else if (evt.outcomeStatus === 'BLOCKED') {
-             stoppedByLimit++;
-             notRecovered++;
-          } else {
-             notRecovered++;
-          }
-       }
-    });
-
-    const revenueAtRisk = 239000 + (totalPayments - 128) * 5000; // rough demo scaling
-    const recoveryRate = Math.round((recoveredCount / Math.max(attempted, 1)) * 100);
-
-    return {
-      totalPayments,
-      attempted,
-      recoveredCount,
-      notRecovered,
-      stoppedByLimit,
-      revenueAtRisk,
-      recoveryRate
-    };
-  }, [activeEvents]);
+  const { totalRecovered, dynamicStats } = useRecoveryEventSimulator(true);
 
   return (
     <div style={{ maxWidth: '1500px', width: '100%', margin: '0 auto' }}>

@@ -1,150 +1,45 @@
-import React, { useState, useMemo } from 'react';
-import { mockLedgerData } from '../data/mockRecoveryData';
+import React, { useState, useEffect } from 'react';
 import { useRecoveryEventSimulator } from '../hooks/useRecoveryEventSimulator';
 import { TransactionRow } from '../components/TransactionRow';
-import type { PaymentEvent, PaymentStatus, ReasoningStep } from '../types/recovery';
+import { fetchPayments } from '../api/recoveryApi';
 
 export const Transactions: React.FC = () => {
-  const { activeEvents } = useRecoveryEventSimulator(true);
-  
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [causeFilter, setCauseFilter] = useState('ALL');
-  const [sortOrder, setSortOrder] = useState('NEWEST');
+  const [payments, setPayments] = useState<any[]>([]);
+  const [totalPages, setTotalPages] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [totalPaymentsFound, setTotalPaymentsFound] = useState(0);
 
   const ITEMS_PER_PAGE = 20;
 
-  const handleClearFilters = () => {
-    setSearchQuery('');
-    setStatusFilter('ALL');
-    setCauseFilter('ALL');
-    setSortOrder('NEWEST');
-    setCurrentPage(1);
-  };
-
-  const combinedData = useMemo(() => {
-    const liveMapped: PaymentEvent[] = activeEvents.map(evt => {
-      const trace: ReasoningStep[] = [];
-      const timestamp = new Date(evt.startTime).toISOString();
-      
-      trace.push({ agent: 'WEBHOOK', output: 'Payment event received.', reasoning: 'Incoming webhook.', timestamp });
-      
-      if (evt.currentStage !== 'WEBHOOK') {
-        trace.push({ agent: 'FAILURE CLASSIFIER', output: evt.rootCause, reasoning: 'Classification confidence: HIGH.', timestamp });
+  useEffect(() => {
+    let active = true;
+    const loadPayments = async () => {
+      try {
+        const res = await fetchPayments(currentPage, ITEMS_PER_PAGE);
+        if (active) {
+          setPayments(res.payments);
+          setTotalPages(res.pages);
+          setTotalPaymentsFound(res.total);
+          setLoading(false);
+        }
+      } catch (error) {
+        console.error('Failed to load payments', error);
+        if (active) setLoading(false);
       }
-      if (['PREDICTOR', 'AGENT', 'RISK_GUARD', 'BRANCH', 'OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
-        trace.push({ agent: 'RECOVERY PREDICTOR', output: `${evt.recoveryProbability}% recovery probability`, reasoning: 'Model evaluation of similar patterns.', timestamp });
-      }
-      if (['AGENT', 'RISK_GUARD', 'BRANCH', 'OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
-        trace.push({ agent: 'AI RECOVERY AGENT', output: evt.recommendedAction, reasoning: 'Optimal action identified.', timestamp });
-      }
-      if (['RISK_GUARD', 'BRANCH', 'OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
-        trace.push({ agent: 'RISK GUARD', output: evt.isBlockedByRisk ? 'VETOED' : 'APPROVED', reasoning: evt.isBlockedByRisk ? 'Risk limit exceeded.' : 'Within policy bounds.', timestamp });
-      }
-      if (['OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
-        trace.push({ agent: 'OUTCOME', output: evt.outcomeStatus.replace('_', ' '), reasoning: 'Final state reached.', timestamp });
-      }
-
-      let status: PaymentStatus = 'processing';
-      if (evt.currentStage === 'DASHBOARD' || evt.currentStage === 'OUTCOME') {
-         if (evt.outcomeStatus === 'RECOVERED') status = 'recovered';
-         else if (evt.outcomeStatus === 'NOT_RECOVERED') status = 'unrecovered' as any;
-         else if (evt.outcomeStatus === 'BLOCKED') status = 'blocked';
-         else if (evt.outcomeStatus === 'SCHEDULED') status = 'notified' as any;
-      }
-
-      return {
-        payment_id: evt.id,
-        root_cause: evt.rootCause as any,
-        action: evt.recommendedAction as any,
-        agent: 'AI Recovery Agent',
-        amount: evt.amount,
-        status,
-        payment_method: Math.random() > 0.5 ? 'UPI' : 'CARD',
-        attempts: evt.isBlockedByRisk ? 3 : 1,
-        recovery_probability: evt.recoveryProbability,
-        date: timestamp,
-        reasoning_trace: trace,
-        isLive: true
-      };
-    });
-
-    return [...liveMapped, ...mockLedgerData.map(d => ({...d, isLive: false}))];
-  }, [activeEvents]);
-
-  const filteredAndSorted = useMemo(() => {
-    let result = combinedData;
-
-    if (searchQuery) {
-      result = result.filter(p => p.payment_id.toLowerCase().includes(searchQuery.toLowerCase()));
-    }
-
-    if (statusFilter !== 'ALL') {
-      result = result.filter(p => {
-         if (statusFilter === 'UNRECOVERED') return (p.status as string) === 'unrecovered' || (p.status as string) === 'failed';
-         return p.status.toLowerCase() === statusFilter.toLowerCase();
-      });
-    }
-
-    if (causeFilter !== 'ALL') {
-      result = result.filter(p => p.root_cause.toLowerCase() === causeFilter.toLowerCase());
-    }
-
-    result = [...result].sort((a, b) => {
-      if (sortOrder === 'HIGHEST_AMOUNT') return b.amount - a.amount;
-      if (sortOrder === 'HIGHEST_PROB') return b.recovery_probability - a.recovery_probability;
-      if (sortOrder === 'LOWEST_PROB') return a.recovery_probability - b.recovery_probability;
-      // NEWEST
-      return new Date(b.date).getTime() - new Date(a.date).getTime();
-    });
-
-    return result;
-  }, [combinedData, searchQuery, statusFilter, causeFilter, sortOrder]);
-
-  const dynamicStats = useMemo(() => {
-    let recoveredCount = 71; // base
-    let attempted = 103; // base
-    let totalPayments = 128; // base
-    let notRecovered = 32; // base
-    let stoppedByLimit = 8; // base
-    
-    // Add live events data
-    activeEvents.forEach(evt => {
-       if (evt.currentStage === 'DASHBOARD' || evt.currentStage === 'OUTCOME') {
-          attempted++;
-          totalPayments++;
-          if (evt.outcomeStatus === 'RECOVERED') {
-             recoveredCount++;
-          } else if (evt.outcomeStatus === 'BLOCKED') {
-             stoppedByLimit++;
-             notRecovered++;
-          } else {
-             notRecovered++;
-          }
-       }
-    });
-
-    const revenueAtRisk = 239000 + (totalPayments - 128) * 5000;
-    const recoveryRate = Math.round((recoveredCount / Math.max(attempted, 1)) * 100);
-
-    return {
-      totalPayments,
-      attempted,
-      recoveredCount,
-      notRecovered,
-      stoppedByLimit,
-      revenueAtRisk,
-      recoveryRate
     };
-  }, [activeEvents]);
+    
+    setLoading(true);
+    loadPayments();
+    
+    const interval = setInterval(loadPayments, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [currentPage]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / ITEMS_PER_PAGE));
-  const paginatedData = filteredAndSorted.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
-
-  const filtersActive = searchQuery !== '' || statusFilter !== 'ALL' || causeFilter !== 'ALL' || sortOrder !== 'NEWEST';
-  
-  const { totalRecovered } = useRecoveryEventSimulator(true);
+  const { totalRecovered, dynamicStats } = useRecoveryEventSimulator(true);
 
   return (
     <div style={{ maxWidth: '1500px', width: '100%', margin: '0 auto', padding: '36px 44px' }}>
@@ -164,7 +59,7 @@ export const Transactions: React.FC = () => {
             ENGINE OPERATIONAL
           </div>
           <div className="env-label" style={{ marginBottom: '16px' }}>DEMO / SIMULATED</div>
-          <div style={{ fontSize: '11px', color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>LAST BATCH <span style={{ color: 'var(--muted)' }}>20 payments</span></div>
+          <div style={{ fontSize: '11px', color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>LIVE DB CONNECTION</div>
         </div>
       </header>
 
@@ -196,80 +91,11 @@ export const Transactions: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. FILTERS ACTIVE BANNER */}
-      {filtersActive && (
-        <div className="filter-active-banner">
-          <div>
-            <span style={{ color: 'var(--muted)' }}>FILTERS ACTIVE:</span>
-            {statusFilter !== 'ALL' && <span style={{ marginLeft: '12px' }}>STATUS: {statusFilter}</span>}
-            {causeFilter !== 'ALL' && <span style={{ marginLeft: '12px' }}>CAUSE: {causeFilter}</span>}
-            {searchQuery !== '' && <span style={{ marginLeft: '12px' }}>SEARCH: "{searchQuery}"</span>}
-          </div>
-          <button style={{ color: 'var(--rust)', textDecoration: 'underline', cursor: 'pointer' }} onClick={handleClearFilters}>
-            CLEAR FILTERS
-          </button>
-        </div>
-      )}
-
-      {/* 4. OPERATIONS BAR */}
-      <div className="ops-bar">
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <input 
-            className="ops-input"
-            type="text" 
-            placeholder="Search payment ID..." 
-            value={searchQuery}
-            onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-            style={{ width: '250px' }}
-          />
-        </div>
-
-        <div className="ops-filters">
-          <select className="ops-select" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}>
-            <option value="ALL">Status: All</option>
-            <option value="PROCESSING">Processing</option>
-            <option value="SCHEDULED">Scheduled</option>
-            <option value="RECOVERED">Recovered</option>
-            <option value="NOTIFIED">Notified</option>
-            <option value="BLOCKED">Blocked</option>
-            <option value="UNRECOVERED">Unrecovered</option>
-          </select>
-
-          <select className="ops-select" value={causeFilter} onChange={e => { setCauseFilter(e.target.value); setCurrentPage(1); }}>
-            <option value="ALL">Cause: All</option>
-            <option value="BANK TIMEOUT">Bank timeout</option>
-            <option value="INSUFFICIENT FUNDS">Insufficient funds</option>
-            <option value="ISSUER DECLINE">Issuer decline</option>
-            <option value="NETWORK TIMEOUT">Network timeout</option>
-            <option value="RISK BLOCK">Risk block</option>
-          </select>
-
-          <select className="ops-select" value={sortOrder} onChange={e => { setSortOrder(e.target.value); setCurrentPage(1); }}>
-            <option value="NEWEST">Sort: Newest</option>
-            <option value="HIGHEST_AMOUNT">Highest amount</option>
-            <option value="HIGHEST_PROB">Highest recovery probability</option>
-            <option value="LOWEST_PROB">Lowest recovery probability</option>
-          </select>
-        </div>
+      <div style={{ fontSize: '11px', color: 'var(--muted)', fontFamily: 'var(--font-mono)', marginBottom: '16px', marginTop: '32px' }}>
+        SHOWING {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, totalPaymentsFound)} OF {totalPaymentsFound} PAYMENTS
       </div>
 
-      <div style={{ fontSize: '11px', color: 'var(--muted)', fontFamily: 'var(--font-mono)', marginBottom: '16px' }}>
-        SHOWING {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSorted.length)} OF {filteredAndSorted.length} PAYMENTS
-      </div>
-
-      {/* 5. LIVE PROCESSING BAR */}
-      {activeEvents.length > 0 && (
-        <div className="live-batch-bar" style={{ borderColor: 'var(--sage)' }}>
-          <div style={{ color: 'var(--sage)', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-            <div className="status-dot"></div> LIVE BATCH PROCESSING
-          </div>
-          <div style={{ color: 'var(--muted)' }}>Payment: <span style={{ color: 'var(--text)' }}>{activeEvents[0].id}</span></div>
-          <div style={{ color: 'var(--muted)' }}>Stage: <span style={{ color: 'var(--text)' }}>{activeEvents[0].currentStage.replace('_', ' ')}</span></div>
-          <div style={{ color: 'var(--muted)', marginLeft: 'auto' }}>PROGRESS: <span style={{ color: 'var(--text)' }}>{activeEvents.length} / 20</span></div>
-        </div>
-      )}
-
-      {/* 6. MAIN LEDGER TABLE */}
+      {/* MAIN LEDGER TABLE */}
       <div className="panel" style={{ padding: 0, overflowX: 'auto', border: '1px solid var(--border)' }}>
         <table className="ledger-table">
           <thead>
@@ -286,16 +112,20 @@ export const Transactions: React.FC = () => {
             </tr>
           </thead>
           <tbody>
-            {paginatedData.length > 0 ? (
-              paginatedData.map(payment => (
-                <TransactionRow key={payment.payment_id} payment={payment} isLive={(payment as any).isLive} />
+            {loading && payments.length === 0 ? (
+              <tr>
+                <td colSpan={9} style={{ padding: '64px', textAlign: 'center', color: 'var(--muted)' }}>
+                  Loading...
+                </td>
+              </tr>
+            ) : payments.length > 0 ? (
+              payments.map(payment => (
+                <TransactionRow key={payment.paymentId} payment={payment} onOverrideSuccess={() => {}} />
               ))
             ) : (
               <tr>
                 <td colSpan={9} style={{ padding: '64px', textAlign: 'center', color: 'var(--muted)' }}>
                   <div style={{ marginBottom: '16px', fontWeight: 600, color: 'var(--text)', fontSize: '14px' }}>NO TRANSACTIONS FOUND</div>
-                  <div style={{ marginBottom: '24px' }}>No payments match the current filters.</div>
-                  <button className="override-btn" onClick={handleClearFilters}>CLEAR FILTERS</button>
                 </td>
               </tr>
             )}
@@ -303,10 +133,10 @@ export const Transactions: React.FC = () => {
         </table>
       </div>
       
-      {/* 7. PAGINATION FOOTER */}
-      {filteredAndSorted.length > 0 && (
+      {/* PAGINATION FOOTER */}
+      {totalPaymentsFound > 0 && (
         <div className="pagination-footer">
-          <div style={{ color: 'var(--muted)' }}>SHOWING {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSorted.length)} OF {filteredAndSorted.length}</div>
+          <div style={{ color: 'var(--muted)' }}>SHOWING {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, totalPaymentsFound)} OF {totalPaymentsFound}</div>
           <div className="pagination-controls">
             <button 
               className="page-btn" 
@@ -335,7 +165,7 @@ export const Transactions: React.FC = () => {
         </div>
       )}
 
-      {/* 8. RECOVERY VALUE SUMMARY */}
+      {/* RECOVERY VALUE SUMMARY */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '32px', marginTop: '64px', borderTop: '1px solid var(--border)', paddingTop: '48px' }}>
          <div>
            <div className="ledger-header">RECOVERY VALUE</div>

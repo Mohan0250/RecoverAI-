@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { RecoveryPipelineMap } from '../components/Pipeline/RecoveryPipelineMap';
 import { RecoveryChart } from '../components/RecoveryChart';
 import { LiveEventFeed } from '../components/Pipeline/LiveEventFeed';
@@ -6,37 +6,11 @@ import { runEntranceAnimation } from '../animations/entranceAnimation';
 import { useSimulation } from '../context/RecoverySimulationContext';
 
 export const Overview: React.FC = () => {
-  const { eventLog, totalRecovered, activeEvents, isRunning, isPaused, startSimulation, pauseSimulation, resumeSimulation, resetSimulation } = useSimulation();
+  const { eventLog, globalMetrics, activeEvents, isRunning, isPaused, backendError, startSimulation, pauseSimulation, resumeSimulation, resetSimulation } = useSimulation();
   
   useLayoutEffect(() => {
     runEntranceAnimation();
   }, []);
-
-  // Compute live metrics
-  const dynamicStats = useMemo(() => {
-    let recoveredCount = 71; 
-    let attempted = 103; 
-    let totalPayments = 128; 
-    let notRecovered = 32; 
-    let stoppedByLimit = 8; 
-    
-    activeEvents.forEach(evt => {
-       if (evt.currentStage === 'DASHBOARD' || evt.currentStage === 'OUTCOME') {
-          attempted++;
-          totalPayments++;
-          if (evt.outcomeStatus === 'RECOVERED') recoveredCount++;
-          else if (evt.outcomeStatus === 'BLOCKED') {
-             stoppedByLimit++;
-             notRecovered++;
-          } else notRecovered++;
-       }
-    });
-
-    const revenueAtRisk = 239000 + (totalPayments - 128) * 5000;
-    const recoveryRate = Math.round((recoveredCount / Math.max(attempted, 1)) * 100);
-
-    return { totalPayments, attempted, recoveredCount, notRecovered, stoppedByLimit, revenueAtRisk, recoveryRate };
-  }, [activeEvents]);
 
   const activeTransaction = activeEvents.length > 0 ? activeEvents[activeEvents.length - 1] : null;
 
@@ -81,13 +55,18 @@ export const Overview: React.FC = () => {
         <div className="header-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div className="engine-status" style={{ margin: 0 }}>
-              <div className="status-dot" style={{ backgroundColor: (isRunning && !isPaused) ? 'var(--sage)' : isPaused ? 'var(--gold)' : 'var(--muted)' }}></div>
-              <span style={{ color: (isRunning && !isPaused) ? 'var(--text)' : 'var(--muted)' }}>
-                {isRunning && !isPaused ? 'LIVE' : isPaused ? 'PAUSED' : 'IDLE'}
+              <div className="status-dot" style={{ backgroundColor: backendError ? 'var(--rust)' : (isRunning && !isPaused) ? 'var(--sage)' : isPaused ? 'var(--gold)' : 'var(--muted)' }}></div>
+              <span style={{ color: backendError ? 'var(--rust)' : (isRunning && !isPaused) ? 'var(--text)' : 'var(--muted)' }}>
+                {backendError ? backendError : isRunning && !isPaused ? 'LIVE' : isPaused ? 'PAUSED' : 'IDLE'}
               </span>
             </div>
             <div className="env-label">DEMO / SIMULATED</div>
           </div>
+          {backendError && (
+            <div style={{ color: 'var(--rust)', fontSize: '12px', textAlign: 'right' }}>
+              Unable to start live simulation. Check backend connection.
+            </div>
+          )}
           <div style={{ display: 'flex', gap: '12px' }}>
             <button className="secondary-btn" onClick={resetSimulation}>RESET DEMO</button>
             {!isRunning ? (
@@ -105,11 +84,11 @@ export const Overview: React.FC = () => {
       <div className="kpi-strip" style={{ marginBottom: '32px' }}>
         <div className="kpi-block">
           <span className="kpi-label">RECOVERED</span>
-          <span className="kpi-value" style={{ color: 'var(--gold)' }}>₹{totalRecovered.toLocaleString()}</span>
+          <span className="kpi-value" style={{ color: 'var(--gold)' }}>₹{globalMetrics.totalRecoveredAmount.toLocaleString()}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">AT RISK</span>
-          <span className="kpi-value">₹{dynamicStats.revenueAtRisk.toLocaleString()}</span>
+          <span className="kpi-value">₹{globalMetrics.revenueAtRisk.toLocaleString()}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">POTENTIAL</span>
@@ -117,11 +96,11 @@ export const Overview: React.FC = () => {
         </div>
         <div className="kpi-block">
           <span className="kpi-label">RECOVERY RATE</span>
-          <span className="kpi-value" style={{ color: 'var(--sage)' }}>{dynamicStats.recoveryRate}%</span>
+          <span className="kpi-value" style={{ color: 'var(--sage)' }}>{globalMetrics.recoveryRate}%</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">PAYMENTS RECOVERED</span>
-          <span className="kpi-value">{dynamicStats.recoveredCount} / {dynamicStats.attempted}</span>
+          <span className="kpi-value">{globalMetrics.recoveredCount} / {globalMetrics.attempted}</span>
         </div>
       </div>
 
@@ -134,7 +113,7 @@ export const Overview: React.FC = () => {
             {isRunning && !isPaused && (
               <div className="agent-live-indicator" style={{ marginBottom: 0 }}>
                 <div className="status-dot"></div>
-                LIVE {dynamicStats.totalPayments} EVENTS
+                LIVE {globalMetrics.totalPayments} EVENTS
               </div>
             )}
           </div>
@@ -252,14 +231,14 @@ export const Overview: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <div>
             <div style={{ fontFamily: 'var(--font-serif)', fontSize: '48px', fontWeight: 600, color: 'var(--gold)', lineHeight: 1 }}>
-              ₹{totalRecovered.toLocaleString()}
+              ₹{globalMetrics.totalRecoveredAmount.toLocaleString()}
             </div>
             <div style={{ color: 'var(--muted)', fontSize: '12px', fontFamily: 'var(--font-mono)', marginTop: '8px' }}>RECOVERED</div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '24px', color: 'var(--sage)' }}>{dynamicStats.recoveredCount} PAYMENTS RECOVERED</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--rust)', marginTop: '8px' }}>{dynamicStats.stoppedByLimit} PAYMENTS BLOCKED BY POLICY</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--rust)', marginTop: '4px' }}>{dynamicStats.notRecovered} PAYMENTS UNRECOVERED</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '24px', color: 'var(--sage)' }}>{globalMetrics.recoveredCount} PAYMENTS RECOVERED</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--rust)', marginTop: '8px' }}>{globalMetrics.stoppedByLimit} PAYMENTS BLOCKED BY POLICY</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--rust)', marginTop: '4px' }}>{globalMetrics.notRecovered} PAYMENTS UNRECOVERED</div>
           </div>
         </div>
       </section>

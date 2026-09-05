@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import type { PipelineEvent, PipelineStage } from '../types/pipeline';
-import { liveDemoSequence } from '../data/liveDemoSequence';
-
-const STAGE_DURATION_MS = 1500; // time spent at each node
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import type { PipelineEvent } from '../types/pipeline';
+import type { GlobalMetrics } from '../engine/MetricsAggregator';
+import { triggerBatchRecovery, fetchBatchStatus, resetDemo as resetDemoApi, fetchActivity } from '../api/recoveryApi';
 
 export interface LogEntry {
   id: string;
@@ -14,9 +13,15 @@ export interface LogEntry {
 interface SimulationContextType {
   activeEvents: PipelineEvent[];
   eventLog: LogEntry[];
-  totalRecovered: number;
+  globalMetrics: GlobalMetrics;
   isRunning: boolean;
   isPaused: boolean;
+  batchState: {
+    total: number;
+    processed: number;
+    failedPayments: any[];
+  };
+  backendError: string | null;
   startSimulation: () => void;
   pauseSimulation: () => void;
   resumeSimulation: () => void;
@@ -28,134 +33,126 @@ const RecoverySimulationContext = createContext<SimulationContextType | null>(nu
 export const RecoverySimulationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeEvents, setActiveEvents] = useState<PipelineEvent[]>([]);
   const [eventLog, setEventLog] = useState<LogEntry[]>([]);
-  const [totalRecovered, setTotalRecovered] = useState(495000);
+  
+  const [globalMetrics, setGlobalMetrics] = useState<GlobalMetrics>({
+    totalPayments: 0,
+    attempted: 0,
+    recoveredCount: 0,
+    notRecovered: 0,
+    stoppedByLimit: 0,
+    revenueAtRisk: 0,
+    totalRecoveredAmount: 0,
+    recoveryRate: 0
+  });
+
+  const [batchState, setBatchState] = useState({
+    total: 20,
+    processed: 0,
+    failedPayments: [] as any[]
+  });
   
   const [isRunning, setIsRunning] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [sequenceIndex, setSequenceIndex] = useState(0);
+  const [backendError, setBackendError] = useState<string | null>(null);
 
-  const addLog = useCallback((paymentId: string, message: string) => {
-    setEventLog(prev => [
-      { id: Math.random().toString(36).slice(2), time: Date.now(), paymentId, message },
-      ...prev
-    ].slice(0, 50));
+  // Sync metrics and activity from backend periodically
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+    
+    const pollBackend = async () => {
+      try {
+        const status = await fetchBatchStatus();
+        
+        setGlobalMetrics({
+          totalPayments: status.total, // For the demo, we can just use total attempted or failed
+          attempted: status.total,
+          recoveredCount: status.recovered,
+          notRecovered: status.unrecovered,
+          stoppedByLimit: status.blocked,
+          revenueAtRisk: status.amountAtRisk,
+          totalRecoveredAmount: status.amountRecovered,
+          recoveryRate: status.recoveryRate
+        });
+
+        setBatchState({
+          total: status.total > 0 ? status.total : 20,
+          processed: status.processed,
+          failedPayments: status.failedPayments
+        });
+
+        setIsRunning(status.isProcessing);
+
+        if (status.currentPayment) {
+          const cp = status.currentPayment;
+          setActiveEvents([{
+            id: cp.id,
+            amount: cp.amount,
+            rootCause: cp.rootCause,
+            recoveryProbability: cp.recoveryProbability || 0,
+            recommendedAction: cp.recommendedAction || '',
+            branch: cp.recommendedAction === 'RETRY' ? 'RETRY' : cp.recommendedAction === 'ALTERNATIVE_METHOD' ? 'ALTERNATIVE' : 'NOTIFY',
+            outcomeStatus: cp.outcomeStatus || 'PROCESSING',
+            currentStage: cp.currentStage,
+            startTime: Date.now(),
+            stageProgress: 1,
+            isBlockedByRisk: cp.isBlockedByRisk || false
+          }]);
+        } else if (!status.isProcessing && status.processed > 0) {
+          setActiveEvents([]);
+        }
+
+        const activityRes = await fetchActivity(15);
+        setEventLog(activityRes.map((a: any) => ({
+          id: a._id,
+          time: new Date(a.timestamp).getTime(),
+          paymentId: a.paymentId,
+          message: `${a.stage}: ${a.event}`
+        })));
+        setBackendError(null);
+      } catch (error) {
+        console.error('Failed to poll backend', error);
+        setBackendError('DATABASE CONNECTION FAILED');
+      }
+    };
+
+    pollBackend();
+    interval = setInterval(pollBackend, 500); // 500ms for live batch feel
+
+    return () => clearInterval(interval);
   }, []);
 
-  // Update pipeline stages based on age
-  useEffect(() => {
-    if (!isRunning || isPaused) return;
-
-    const interval = setInterval(() => {
-      setActiveEvents(prev => {
-        return prev.map(event => {
-          const age = Date.now() - event.startTime;
-          let stage: PipelineStage = event.currentStage;
-          
-          if (age > STAGE_DURATION_MS * 7) stage = 'DASHBOARD';
-          else if (age > STAGE_DURATION_MS * 6) stage = 'OUTCOME';
-          else if (age > STAGE_DURATION_MS * 5) stage = 'BRANCH';
-          else if (age > STAGE_DURATION_MS * 4) stage = 'RISK_GUARD';
-          else if (age > STAGE_DURATION_MS * 3) stage = 'AGENT';
-          else if (age > STAGE_DURATION_MS * 2) stage = 'PREDICTOR';
-          else if (age > STAGE_DURATION_MS * 1) stage = 'CLASSIFIER';
-
-          if (stage !== event.currentStage) {
-             let msg = '';
-             if (stage === 'CLASSIFIER') msg = `classified as ${event.rootCause.toLowerCase()}`;
-             if (stage === 'PREDICTOR') msg = `${event.recoveryProbability}% recovery probability`;
-             if (stage === 'AGENT') msg = `agent analyzing...`;
-             if (stage === 'RISK_GUARD') msg = `risk guard ${event.isBlockedByRisk ? 'BLOCKED' : 'APPROVED'}`;
-             if (stage === 'BRANCH') msg = `decision: ${event.branch}`;
-             if (stage === 'OUTCOME') msg = `outcome: ${event.outcomeStatus.replace('_', ' ')}`;
-             if (stage === 'DASHBOARD' && event.outcomeStatus === 'RECOVERED') {
-                 msg = `₹${event.amount.toLocaleString()} recovered`;
-                 setTotalRecovered(prevTotal => prevTotal + event.amount);
-             }
-             if (msg) addLog(event.id, msg);
-          }
-
-          return { ...event, currentStage: stage };
-        }).filter(event => (Date.now() - event.startTime) < (STAGE_DURATION_MS * 9)); 
-      });
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [isRunning, isPaused, addLog]);
-
-  // Inject new events from the deterministic sequence
-  useEffect(() => {
-    if (!isRunning || isPaused) return;
-    
-    // Inject first immediately if empty
-    if (activeEvents.length === 0 && sequenceIndex === 0) {
-      injectNextEvent();
+  const startSimulation = async () => {
+    try {
+      setBackendError(null);
+      await triggerBatchRecovery(20);
+      setIsRunning(true);
+    } catch (e) {
+      console.error(e);
+      setBackendError('BATCH START FAILED');
     }
-
-    const interval = setInterval(() => {
-      setActiveEvents(current => {
-        if (current.length >= 3) return current; // throttling
-        injectNextEvent();
-        return current;
-      });
-    }, 6000); // New event every 6 seconds
-
-    return () => clearInterval(interval);
-  }, [isRunning, isPaused, sequenceIndex]);
-
-  const injectNextEvent = () => {
-    if (sequenceIndex >= liveDemoSequence.length) return; // Sequence complete
-    
-    const def = liveDemoSequence[sequenceIndex];
-    setSequenceIndex(prev => prev + 1);
-
-    const newEvent: PipelineEvent = {
-      id: def.id,
-      amount: def.amount,
-      rootCause: def.rootCause,
-      recoveryProbability: def.recoveryProbability,
-      recommendedAction: def.recommendedAction,
-      branch: def.branch,
-      outcomeStatus: def.outcomeStatus,
-      currentStage: 'WEBHOOK',
-      startTime: Date.now(),
-      stageProgress: 0,
-      isBlockedByRisk: def.isBlockedByRisk
-    };
-    
-    // Slight hack: we need to update activeEvents in the setState closure or via direct state if safe.
-    setActiveEvents(prev => [...prev, newEvent]);
-    addLog(def.id, 'Webhook received');
   };
 
-  const startSimulation = () => {
-    setIsRunning(true);
-    setIsPaused(false);
-  };
-
-  const pauseSimulation = () => {
-    setIsPaused(true);
-  };
-
-  const resumeSimulation = () => {
-    setIsPaused(false);
-  };
-
-  const resetSimulation = () => {
-    setIsRunning(false);
-    setIsPaused(false);
-    setActiveEvents([]);
-    setEventLog([]);
-    setSequenceIndex(0);
-    setTotalRecovered(495000);
+  const pauseSimulation = () => {};
+  const resumeSimulation = () => {};
+  
+  const resetSimulation = async () => {
+    try {
+      await resetDemoApi();
+      setActiveEvents([]);
+      setIsRunning(false);
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   return (
     <RecoverySimulationContext.Provider value={{
       activeEvents,
       eventLog,
-      totalRecovered,
+      globalMetrics,
       isRunning,
-      isPaused,
+      isPaused: false,
+      batchState,
+      backendError,
       startSimulation,
       pauseSimulation,
       resumeSimulation,
@@ -169,7 +166,7 @@ export const RecoverySimulationProvider: React.FC<{ children: React.ReactNode }>
 export const useSimulation = () => {
   const context = useContext(RecoverySimulationContext);
   if (!context) {
-    throw new Error('useSimulation must be used within a RecoverySimulationProvider');
+    throw new Error('useSimulation must be used within RecoverySimulationProvider');
   }
   return context;
 };

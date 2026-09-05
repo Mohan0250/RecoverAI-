@@ -10,7 +10,8 @@ export function useRecoveryEventSimulator(_enabled?: boolean) {
   return { 
     activeEvents: sim.activeEvents, 
     eventLog: sim.eventLog, 
-    totalRecovered: sim.totalRecovered, 
+    totalRecovered: sim.globalMetrics.totalRecoveredAmount, 
+    dynamicStats: sim.globalMetrics,
     triggerEvent: () => {} // Deprecated, simulation handles its own events now
   };
 }
