@@ -6,7 +6,7 @@ import { mockRecoveryBatch } from '../data/mockRecoveryData';
 import { useRecoveryEventSimulator } from '../hooks/useRecoveryEventSimulator';
 
 export const Overview: React.FC = () => {
-  const { activeEvents } = useRecoveryEventSimulator(true);
+  const { activeEvents, eventLog } = useRecoveryEventSimulator(true);
   
   return (
     <>
@@ -71,7 +71,7 @@ export const Overview: React.FC = () => {
 
         <section className="panel">
           <h3 className="panel-header" style={{ marginBottom: 0, borderBottom: 'none' }}>RECOVERAI AGENT</h3>
-          <LiveEventFeed events={activeEvents} />
+          <LiveEventFeed logs={eventLog} />
         </section>
       </div>
 

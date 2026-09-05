@@ -1,32 +1,28 @@
 import React from 'react';
-import type { PipelineEvent } from '../../types/pipeline';
+import type { LogEntry } from '../../hooks/useRecoveryEventSimulator';
 
-export const LiveEventFeed: React.FC<{ events: PipelineEvent[] }> = ({ events }) => {
-  // Sort events by start time descending, take top 8
-  const feedEvents = [...events].sort((a, b) => b.startTime - a.startTime).slice(0, 8);
-
+export const LiveEventFeed: React.FC<{ logs: LogEntry[] }> = ({ logs }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="event-feed">
-        {feedEvents.map(evt => (
-          <div key={evt.id} className="feed-item">
+        {logs.map(log => (
+          <div key={log.id} className="feed-item">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <span className="feed-time">{new Date(evt.startTime).toLocaleTimeString([], { hour12: false })}</span>
-              <span className="feed-id">{evt.id}</span>
+              <span className="feed-time">{new Date(log.time).toLocaleTimeString([], { hour12: false })}</span>
+              <span className="feed-id">{log.paymentId}</span>
             </div>
-            
             <div className="feed-desc">
               <span style={{ color: 'var(--text)' }}>
-                {evt.currentStage === 'CLASSIFIER' && `${evt.rootCause} classified`}
-                {evt.currentStage === 'PREDICTOR' && `${evt.recoveryProbability}% recovery probability`}
-                {evt.currentStage === 'AGENT' && evt.recommendedAction}
-                {evt.currentStage === 'RISK_GUARD' && `Risk Guard: ${evt.isBlockedByRisk ? 'BLOCKED' : 'APPROVED'}`}
-                {evt.currentStage === 'OUTCOME' && evt.outcomeStatus.replace('_', ' ')}
-                {evt.currentStage === 'WEBHOOK' && 'Event ingested'}
+                {log.message}
               </span>
             </div>
           </div>
         ))}
+        {logs.length === 0 && (
+          <div className="feed-item">
+            <div className="feed-desc" style={{ color: 'var(--muted)' }}>Waiting for system events...</div>
+          </div>
+        )}
       </div>
     </div>
   );

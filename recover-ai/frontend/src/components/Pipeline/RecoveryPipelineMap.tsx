@@ -116,7 +116,13 @@ export const RecoveryPipelineMap: React.FC = () => {
           title="OUTCOME AND FEEDBACK" 
           description="Results update intelligence"
           activeEvents={activeEvents}
-        />
+        >
+          {primaryEvent?.currentStage === 'OUTCOME' && (
+             <div className={`node-value ${primaryEvent.outcomeStatus === 'RECOVERED' ? 'success' : 'danger'}`}>
+               {primaryEvent.outcomeStatus === 'RECOVERED' ? `₹${primaryEvent.amount.toLocaleString()} RECOVERED` : primaryEvent.outcomeStatus.replace('_', ' ')}
+             </div>
+          )}
+        </PipelineNode>
       </div>
 
       <div className="pipeline-node-container">

@@ -3,8 +3,23 @@ import type { PipelineEvent, PipelineStage } from '../types/pipeline';
 
 const STAGE_DURATION_MS = 1500; // time spent at each node
 
+export interface LogEntry {
+  id: string;
+  time: number;
+  paymentId: string;
+  message: string;
+}
+
 export function useRecoveryEventSimulator(enabled: boolean = true) {
   const [activeEvents, setActiveEvents] = useState<PipelineEvent[]>([]);
+  const [eventLog, setEventLog] = useState<LogEntry[]>([]);
+
+  const addLog = (paymentId: string, message: string) => {
+    setEventLog(prev => [
+      { id: Math.random().toString(36).slice(2), time: Date.now(), paymentId, message },
+      ...prev
+    ].slice(0, 50));
+  };
 
   const addEvent = useCallback(() => {
     const isRiskBlocked = Math.random() < 0.1; // 10% chance of block
@@ -68,6 +83,18 @@ export function useRecoveryEventSimulator(enabled: boolean = true) {
           else if (age > STAGE_DURATION_MS * 3) stage = 'AGENT';
           else if (age > STAGE_DURATION_MS * 2) stage = 'PREDICTOR';
           else if (age > STAGE_DURATION_MS * 1) stage = 'CLASSIFIER';
+
+          if (stage !== event.currentStage) {
+             let msg = '';
+             if (stage === 'CLASSIFIER') msg = `classified as ${event.rootCause.toLowerCase()}`;
+             if (stage === 'PREDICTOR') msg = `${event.recoveryProbability}% recovery probability`;
+             if (stage === 'AGENT') msg = `agent analyzing...`;
+             if (stage === 'RISK_GUARD') msg = `risk guard ${event.isBlockedByRisk ? 'BLOCKED' : 'APPROVED'}`;
+             if (stage === 'BRANCH') msg = `decision: ${event.branch}`;
+             if (stage === 'OUTCOME') msg = `outcome: ${event.outcomeStatus.replace('_', ' ')}`;
+             if (stage === 'DASHBOARD' && event.outcomeStatus === 'RECOVERED') msg = `₹${event.amount.toLocaleString()} recovered`;
+             if (msg) addLog(event.id, msg);
+          }
 
           return { ...event, currentStage: stage };
         }).filter(event => (Date.now() - event.startTime) < (STAGE_DURATION_MS * 9)); 
@@ -135,5 +162,5 @@ export function useRecoveryEventSimulator(enabled: boolean = true) {
     return () => clearInterval(interval);
   }, [enabled]);
 
-  return { activeEvents, triggerEvent: addEvent };
+  return { activeEvents, eventLog, triggerEvent: addEvent };
 }
