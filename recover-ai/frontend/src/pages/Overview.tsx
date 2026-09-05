@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { RecoveryPipelineMap } from '../components/Pipeline/RecoveryPipelineMap';
 import { RecoveryChart } from '../components/RecoveryChart';
 import { LiveEventFeed } from '../components/Pipeline/LiveEventFeed';
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { mockRecoveryBatch } from '../data/mockRecoveryData';
 import { useRecoveryEventSimulator } from '../hooks/useRecoveryEventSimulator';
+import { runEntranceAnimation } from '../animations/entranceAnimation';
 
 export const Overview: React.FC = () => {
-  const { activeEvents, eventLog } = useRecoveryEventSimulator(true);
+  const { eventLog, totalRecovered } = useRecoveryEventSimulator(true);
   
+  useLayoutEffect(() => {
+    runEntranceAnimation();
+  }, []);
+
   return (
     <>
       <header className="page-header">
@@ -31,7 +37,9 @@ export const Overview: React.FC = () => {
       <section className="financial-summary">
         <div className="metric-card">
           <div className="metric-label">Recovered</div>
-          <div className="metric-value-hero">₹{(mockRecoveryBatch.revenueRecovered).toLocaleString()}</div>
+          <div className="metric-value-hero">
+             <AnimatedNumber value={totalRecovered} />
+          </div>
           <div className="metric-label" style={{ color: 'var(--sage)' }}>+18.4%</div>
         </div>
         <div className="metric-card">

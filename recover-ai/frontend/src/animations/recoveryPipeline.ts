@@ -31,8 +31,8 @@ export const animateNodeActivation = (nodeId: string, isActive: boolean, isBlock
 export const animateTokenMovement = (tokenId: string, targetY: number, onComplete?: () => void) => {
   gsap.to(`#${tokenId}`, {
     y: targetY,
-    duration: 1.5,
-    ease: 'power1.inOut',
+    duration: 0.8,
+    ease: 'power2.inOut',
     onComplete
   });
 };

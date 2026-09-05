@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import type { PaymentEvent } from '../types/recovery';
-import gsap from 'gsap';
 
 export const DecisionRow: React.FC<{ payment: PaymentEvent }> = ({ payment }) => {
   const [expanded, setExpanded] = useState(false);

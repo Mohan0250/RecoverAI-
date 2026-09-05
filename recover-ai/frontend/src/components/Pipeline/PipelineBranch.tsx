@@ -33,9 +33,9 @@ export const PipelineBranch: React.FC<{ activeEvents: PipelineEvent[] }> = ({ ac
 
       </div>
 
-      <div style={{ position: 'relative', width: '320px', height: '16px', display: 'flex', justifyContent: 'center', marginTop: '16px' }}>
-         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '1px', backgroundColor: 'var(--border)' }} className="branch-connector-horizontal"></div>
-         <div style={{ width: '1px', height: '100%', backgroundColor: 'var(--border)' }}></div>
+      <div style={{ position: 'relative', width: '300px', height: '16px', marginTop: '16px' }}>
+         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '1px', backgroundColor: 'var(--border)' }}></div>
+         <div style={{ position: 'absolute', top: 0, left: '160px', width: '1px', height: '100%', backgroundColor: 'var(--border)' }}></div>
       </div>
     </div>
   );

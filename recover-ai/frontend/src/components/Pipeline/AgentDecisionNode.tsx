@@ -26,9 +26,9 @@ export const AgentDecisionNode: React.FC<{ activeEvents: PipelineEvent[] }> = ({
             ANALYZING
           </div>
           
-          <div className="agent-data-row">
-            <div className="agent-value-mono">{activeEvent.id}</div>
-            <div className="agent-value-mono">₹{activeEvent.amount.toLocaleString()}</div>
+          <div className="agent-data-row" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <div className="agent-value-mono" style={{ color: 'var(--muted)' }}>{activeEvent.id}</div>
+            <div className="agent-value-mono" style={{ fontSize: '18px', fontWeight: 600 }}>₹{activeEvent.amount.toLocaleString()}</div>
           </div>
 
           <div className="agent-data-row">

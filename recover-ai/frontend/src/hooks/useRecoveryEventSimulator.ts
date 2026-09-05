@@ -13,6 +13,7 @@ export interface LogEntry {
 export function useRecoveryEventSimulator(enabled: boolean = true) {
   const [activeEvents, setActiveEvents] = useState<PipelineEvent[]>([]);
   const [eventLog, setEventLog] = useState<LogEntry[]>([]);
+  const [totalRecovered, setTotalRecovered] = useState(495000);
 
   const addLog = (paymentId: string, message: string) => {
     setEventLog(prev => [
@@ -92,7 +93,10 @@ export function useRecoveryEventSimulator(enabled: boolean = true) {
              if (stage === 'RISK_GUARD') msg = `risk guard ${event.isBlockedByRisk ? 'BLOCKED' : 'APPROVED'}`;
              if (stage === 'BRANCH') msg = `decision: ${event.branch}`;
              if (stage === 'OUTCOME') msg = `outcome: ${event.outcomeStatus.replace('_', ' ')}`;
-             if (stage === 'DASHBOARD' && event.outcomeStatus === 'RECOVERED') msg = `₹${event.amount.toLocaleString()} recovered`;
+             if (stage === 'DASHBOARD' && event.outcomeStatus === 'RECOVERED') {
+                 msg = `₹${event.amount.toLocaleString()} recovered`;
+                 setTotalRecovered(prev => prev + event.amount);
+             }
              if (msg) addLog(event.id, msg);
           }
 
@@ -162,5 +166,5 @@ export function useRecoveryEventSimulator(enabled: boolean = true) {
     return () => clearInterval(interval);
   }, [enabled]);
 
-  return { activeEvents, eventLog, triggerEvent: addEvent };
+  return { activeEvents, eventLog, totalRecovered, triggerEvent: addEvent };
 }
