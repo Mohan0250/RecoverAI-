@@ -1,9 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import type { PaymentEvent } from '../types/recovery';
 
 export const TransactionRow: React.FC<{ payment: PaymentEvent, isLive?: boolean }> = ({ payment, isLive }) => {
   const [expanded, setExpanded] = useState(false);
   const [overrideState, setOverrideState] = useState<{action: string, old: string} | null>(null);
+  const rowRef = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => {
+    // New row entrance
+    if (rowRef.current && isLive && payment.reasoning_trace.length === 1) {
+      gsap.fromTo(rowRef.current, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.5, ease: 'power2.out' });
+    }
+  }, []);
+
+  useEffect(() => {
+    // Subtle flash on update
+    if (rowRef.current && isLive && payment.reasoning_trace.length > 1) {
+      const isRecovered = payment.status === 'recovered';
+      const isBlocked = payment.status === 'blocked';
+      
+      let flashColor = 'var(--surface-raised)';
+      if (isRecovered) flashColor = 'rgba(102, 128, 106, 0.2)'; // sage transparent
+      if (isBlocked) flashColor = 'rgba(196, 114, 86, 0.2)'; // rust transparent
+      
+      gsap.fromTo(rowRef.current, 
+        { backgroundColor: flashColor },
+        { backgroundColor: 'var(--surface-raised)', duration: 1, ease: 'power2.out' }
+      );
+    }
+  }, [payment.status, payment.reasoning_trace.length]);
 
   const getStatusClass = (status: string) => {
     switch (status.toLowerCase()) {
@@ -28,6 +54,7 @@ export const TransactionRow: React.FC<{ payment: PaymentEvent, isLive?: boolean 
   return (
     <>
       <tr 
+        ref={rowRef}
         className={`ledger-row ${expanded ? 'expanded' : ''}`}
         onClick={() => setExpanded(!expanded)}
         style={isLive ? { backgroundColor: 'var(--surface-raised)' } : {}}
@@ -36,6 +63,12 @@ export const TransactionRow: React.FC<{ payment: PaymentEvent, isLive?: boolean 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span style={{ fontSize: '10px', color: 'var(--muted)', transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }}>▶</span>
             <span className="td-mono" style={{ color: 'var(--text)' }}>{payment.payment_id}</span>
+            {isLive && payment.status === 'processing' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--gold)', fontSize: '10px', fontWeight: 600, letterSpacing: '0.05em' }}>
+                <div className="status-dot" style={{ width: '6px', height: '6px', backgroundColor: 'var(--gold)', margin: 0 }}></div>
+                LIVE
+              </div>
+            )}
           </div>
         </td>
         <td className="ledger-td td-mono" style={{ padding: '16px', fontWeight: 600, color: 'var(--text)', fontSize: '15px' }}>₹{payment.amount.toLocaleString()}</td>

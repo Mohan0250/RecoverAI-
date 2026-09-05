@@ -102,10 +102,49 @@ export const Transactions: React.FC = () => {
     return result;
   }, [combinedData, searchQuery, statusFilter, causeFilter, sortOrder]);
 
+  const dynamicStats = useMemo(() => {
+    let recoveredCount = 71; // base
+    let attempted = 103; // base
+    let totalPayments = 128; // base
+    let notRecovered = 32; // base
+    let stoppedByLimit = 8; // base
+    
+    // Add live events data
+    activeEvents.forEach(evt => {
+       if (evt.currentStage === 'DASHBOARD' || evt.currentStage === 'OUTCOME') {
+          attempted++;
+          totalPayments++;
+          if (evt.outcomeStatus === 'RECOVERED') {
+             recoveredCount++;
+          } else if (evt.outcomeStatus === 'BLOCKED') {
+             stoppedByLimit++;
+             notRecovered++;
+          } else {
+             notRecovered++;
+          }
+       }
+    });
+
+    const revenueAtRisk = 239000 + (totalPayments - 128) * 5000;
+    const recoveryRate = Math.round((recoveredCount / Math.max(attempted, 1)) * 100);
+
+    return {
+      totalPayments,
+      attempted,
+      recoveredCount,
+      notRecovered,
+      stoppedByLimit,
+      revenueAtRisk,
+      recoveryRate
+    };
+  }, [activeEvents]);
+
   const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / ITEMS_PER_PAGE));
   const paginatedData = filteredAndSorted.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   const filtersActive = searchQuery !== '' || statusFilter !== 'ALL' || causeFilter !== 'ALL' || sortOrder !== 'NEWEST';
+  
+  const { totalRecovered } = useRecoveryEventSimulator(true);
 
   return (
     <div style={{ maxWidth: '1500px', width: '100%', margin: '0 auto', padding: '36px 44px' }}>
@@ -133,27 +172,27 @@ export const Transactions: React.FC = () => {
       <div className="kpi-strip">
         <div className="kpi-block">
           <span className="kpi-label">FAILED</span>
-          <span className="kpi-value">128</span>
+          <span className="kpi-value">{dynamicStats.totalPayments}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">RECOVERABLE</span>
-          <span className="kpi-value">103</span>
+          <span className="kpi-value">{dynamicStats.attempted}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">RECOVERED</span>
-          <span className="kpi-value" style={{ color: 'var(--gold)' }}>₹176,420</span>
+          <span className="kpi-value" style={{ color: 'var(--gold)' }}>₹{totalRecovered.toLocaleString()}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">BLOCKED</span>
-          <span className="kpi-value" style={{ color: 'var(--rust)' }}>8</span>
+          <span className="kpi-value" style={{ color: 'var(--rust)' }}>{dynamicStats.stoppedByLimit}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">UNRECOVERED</span>
-          <span className="kpi-value" style={{ color: 'var(--rust)' }}>₹22,126</span>
+          <span className="kpi-value" style={{ color: 'var(--rust)' }}>₹{(dynamicStats.revenueAtRisk - totalRecovered).toLocaleString()}</span>
         </div>
         <div className="kpi-block">
           <span className="kpi-label">RECOVERY RATE</span>
-          <span className="kpi-value" style={{ color: 'var(--sage)' }}>68.9%</span>
+          <span className="kpi-value" style={{ color: 'var(--sage)' }}>{dynamicStats.recoveryRate}%</span>
         </div>
       </div>
 
@@ -304,19 +343,19 @@ export const Transactions: React.FC = () => {
          </div>
          <div>
            <div className="ledger-header">AT RISK</div>
-           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--text)' }}>₹63,946</div>
+           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--text)' }}>₹{dynamicStats.revenueAtRisk.toLocaleString()}</div>
          </div>
          <div>
            <div className="ledger-header">RECOVERED</div>
-           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--gold)' }}>₹41,820</div>
+           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--gold)' }}>₹{totalRecovered.toLocaleString()}</div>
          </div>
          <div>
            <div className="ledger-header">LOST</div>
-           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--rust)' }}>₹22,126</div>
+           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--rust)' }}>₹{(dynamicStats.revenueAtRisk - totalRecovered).toLocaleString()}</div>
          </div>
          <div>
            <div className="ledger-header">RECOVERY RATE</div>
-           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--sage)' }}>65.4%</div>
+           <div className="td-mono" style={{ fontSize: '24px', color: 'var(--sage)' }}>{dynamicStats.recoveryRate}%</div>
          </div>
       </div>
 

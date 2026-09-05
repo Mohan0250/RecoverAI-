@@ -976,6 +976,110 @@ button {
   margin-top: 4px;
 }
 
+/* === OVERVIEW PAGE UPGRADES === */
+.overview-pipeline-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 0.7fr);
+  gap: 32px;
+  align-items: stretch;
+}
+
+@media (max-width: 1024px) {
+  .overview-pipeline-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .overview-pipeline-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.active-transaction-panel {
+  border: 1px solid var(--border);
+  background-color: var(--ink);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.atp-header {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  margin-bottom: 24px;
+  text-transform: uppercase;
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 12px;
+}
+
+.atp-block {
+  margin-bottom: 24px;
+}
+
+.atp-label {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.atp-value {
+  font-size: 14px;
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.atp-value.hero {
+  font-size: 24px;
+  color: var(--text);
+  font-family: var(--font-serif);
+}
+
+.policy-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  background-color: var(--surface-raised);
+  padding: 16px 24px;
+  margin-top: 48px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.policy-strip-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Branch Grid for Pipeline */
+.pipeline-branches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+  width: 100%;
+}
+
+.pipeline-branch-card {
+  border: 1px solid var(--border);
+  padding: 12px;
+  text-align: center;
+  background-color: var(--surface-raised);
+}
+
+.pipeline-outcomes {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px dashed var(--border);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+
 /* === TRANSACTIONS PAGE UPGRADES === */
 .ledger-header {
   font-size: 11px;

@@ -1,6 +1,7 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { mockChartData, mockRecoveryBatch } from '../data/mockRecoveryData';
+import { mockChartData } from '../data/mockRecoveryData';
+import { useSimulation } from '../context/RecoverySimulationContext';
 import gsap from 'gsap';
 
 const failureCauses = [
@@ -31,12 +32,50 @@ const unrecoveredDetailed = [
 ];
 
 export const Insights: React.FC = () => {
+  const { activeEvents, totalRecovered } = useSimulation();
 
   useLayoutEffect(() => {
     const tl = gsap.timeline();
     gsap.set('.insights-grid > *', { opacity: 0, y: 20 });
     tl.to('.insights-grid > *', { opacity: 1, y: 0, duration: 0.5, stagger: 0.1, ease: 'power2.out' });
   }, []);
+
+  const dynamicStats = useMemo(() => {
+    let recoveredCount = 71; // base
+    let attempted = 103; // base
+    let totalPayments = 128; // base
+    let notRecovered = 32; // base
+    let stoppedByLimit = 8; // base
+    
+    // Add live events data
+    activeEvents.forEach(evt => {
+       if (evt.currentStage === 'DASHBOARD' || evt.currentStage === 'OUTCOME') {
+          attempted++;
+          totalPayments++;
+          if (evt.outcomeStatus === 'RECOVERED') {
+             recoveredCount++;
+          } else if (evt.outcomeStatus === 'BLOCKED') {
+             stoppedByLimit++;
+             notRecovered++;
+          } else {
+             notRecovered++;
+          }
+       }
+    });
+
+    const revenueAtRisk = 239000 + (totalPayments - 128) * 5000; // rough demo scaling
+    const recoveryRate = Math.round((recoveredCount / Math.max(attempted, 1)) * 100);
+
+    return {
+      totalPayments,
+      attempted,
+      recoveredCount,
+      notRecovered,
+      stoppedByLimit,
+      revenueAtRisk,
+      recoveryRate
+    };
+  }, [activeEvents]);
 
   return (
     <div style={{ maxWidth: '1500px', width: '100%', margin: '0 auto' }}>
@@ -66,21 +105,21 @@ export const Insights: React.FC = () => {
           <div className="financial-summary">
             <div className="metric-card">
               <div className="metric-label">Revenue Recovered</div>
-              <div className="metric-value-hero">₹{mockRecoveryBatch.revenueRecovered.toLocaleString()}</div>
+              <div className="metric-value-hero">₹{totalRecovered.toLocaleString()}</div>
               <div className="metric-label" style={{ color: 'var(--sage)' }}>+18.4%</div>
             </div>
             <div className="metric-card">
               <div className="metric-label">Revenue At Risk</div>
-              <div className="metric-value">₹{mockRecoveryBatch.revenueAtRisk.toLocaleString()}</div>
+              <div className="metric-value">₹{dynamicStats.revenueAtRisk.toLocaleString()}</div>
             </div>
             <div className="metric-card">
               <div className="metric-label">Recovery Rate</div>
-              <div className="metric-value">{mockRecoveryBatch.recoveryRate}%</div>
+              <div className="metric-value">{dynamicStats.recoveryRate}%</div>
               <div className="metric-label" style={{ color: 'var(--muted)', marginTop: '4px' }}>Potential: ₹18,397</div>
             </div>
             <div className="metric-card">
               <div className="metric-label">Unrecovered</div>
-              <div className="metric-value">₹32,740</div>
+              <div className="metric-value">₹{(dynamicStats.revenueAtRisk - totalRecovered).toLocaleString()}</div>
             </div>
           </div>
         </section>
@@ -93,30 +132,30 @@ export const Insights: React.FC = () => {
             
             <div className="funnel-stage">
               <span className="funnel-stage-label">FAILED PAYMENTS</span>
-              <span className="funnel-stage-value">{mockRecoveryBatch.totalPayments}</span>
+              <span className="funnel-stage-value">{dynamicStats.totalPayments}</span>
             </div>
             <div className="funnel-stage">
               <span className="funnel-stage-label">ELIGIBLE FOR RECOVERY</span>
-              <span className="funnel-stage-value">103</span>
+              <span className="funnel-stage-value">{dynamicStats.attempted}</span>
             </div>
             <div className="funnel-stage">
               <span className="funnel-stage-label">RECOVERY ATTEMPTED</span>
-              <span className="funnel-stage-value">{mockRecoveryBatch.attempted}</span>
+              <span className="funnel-stage-value">{dynamicStats.attempted}</span>
             </div>
             <div className="funnel-stage" style={{ backgroundColor: 'var(--surface-raised)', border: '1px solid var(--gold)', borderRadius: '4px', padding: '16px' }}>
               <span className="funnel-stage-label" style={{ color: 'var(--gold)' }}>RECOVERED</span>
-              <span className="funnel-stage-value" style={{ color: 'var(--gold)' }}>{mockRecoveryBatch.recovered}</span>
+              <span className="funnel-stage-value" style={{ color: 'var(--gold)' }}>{dynamicStats.recoveredCount}</span>
             </div>
           </div>
           
           <div style={{ display: 'flex', gap: '32px', marginTop: '16px', paddingLeft: '16px' }}>
             <div>
               <div className="funnel-stage-label">NOT RECOVERED</div>
-              <div className="td-mono">{mockRecoveryBatch.notRecovered}</div>
+              <div className="td-mono">{dynamicStats.notRecovered}</div>
             </div>
             <div>
               <div className="funnel-stage-label">STOPPED BY POLICY</div>
-              <div className="td-mono">{mockRecoveryBatch.stoppedByLimit}</div>
+              <div className="td-mono">{dynamicStats.stoppedByLimit}</div>
             </div>
           </div>
         </section>
@@ -149,7 +188,7 @@ export const Insights: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
                   <span style={{ color: 'var(--sage)' }}>Recovered</span>
-                  <span className="td-mono">{mockRecoveryBatch.recovered}</span>
+                  <span className="td-mono">{dynamicStats.recoveredCount}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
                   <span style={{ color: 'var(--gold)' }}>Scheduled</span>
@@ -157,7 +196,7 @@ export const Insights: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
                   <span style={{ color: 'var(--muted)' }}>Not recovered</span>
-                  <span className="td-mono">{mockRecoveryBatch.notRecovered}</span>
+                  <span className="td-mono">{dynamicStats.notRecovered}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
                   <span style={{ color: 'var(--rust)' }}>Blocked</span>
@@ -165,7 +204,7 @@ export const Insights: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
                   <span style={{ color: 'var(--rust)' }}>Stopped by retry limit</span>
-                  <span className="td-mono">{mockRecoveryBatch.stoppedByLimit}</span>
+                  <span className="td-mono">{dynamicStats.stoppedByLimit}</span>
                 </div>
               </div>
             </div>

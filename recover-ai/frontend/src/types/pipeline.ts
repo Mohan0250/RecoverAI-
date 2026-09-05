@@ -9,7 +9,7 @@ export type PipelineStage =
   | 'DASHBOARD';
 
 export type BranchDecision = 'RETRY' | 'NOTIFY' | 'ALTERNATIVE';
-export type OutcomeStatus = 'RECOVERED' | 'NOT_RECOVERED' | 'BLOCKED' | 'SCHEDULED';
+export type OutcomeStatus = 'RECOVERED' | 'NOT_RECOVERED' | 'BLOCKED' | 'SCHEDULED' | 'NOTIFIED';
 
 export interface PipelineEvent {
   id: string; // The token / event ID (e.g. pay_demo_001)

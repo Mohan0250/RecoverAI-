@@ -1,33 +1,14 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useRecoveryEventSimulator } from '../hooks/useRecoveryEventSimulator';
+import React, { useMemo } from 'react';
+import { useSimulation } from '../context/RecoverySimulationContext';
 import { mockLedgerData, mockRecoveryBatch } from '../data/mockRecoveryData';
 import { TransactionRow } from '../components/TransactionRow';
 import type { PaymentEvent, PaymentStatus, ReasoningStep } from '../types/recovery';
 
 export const Recovery: React.FC = () => {
-  const [isRunning, setIsRunning] = useState(false);
-  const { activeEvents, eventLog, totalRecovered } = useRecoveryEventSimulator(isRunning);
-  const [processedCount, setProcessedCount] = useState(0);
-
-  const BATCH_TARGET = 20;
-
-  // Stop batch when target reached
-  useEffect(() => {
-    if (isRunning && processedCount >= BATCH_TARGET) {
-      setIsRunning(false);
-    }
-  }, [processedCount, isRunning]);
-
-  // Track completed events to increment processed count
-  useEffect(() => {
-    const completedThisTick = activeEvents.filter(e => e.currentStage === 'DASHBOARD').length;
-    if (completedThisTick > 0) {
-      setProcessedCount(prev => Math.min(prev + 1, BATCH_TARGET)); // simplified tracking for demo
-    }
-  }, [activeEvents]);
+  const { activeEvents, eventLog, totalRecovered, isRunning, isPaused, startSimulation, pauseSimulation, resumeSimulation, resetSimulation } = useSimulation();
 
   const handleReset = () => {
-    window.location.reload();
+    resetSimulation();
   };
 
   const combinedData = useMemo(() => {
@@ -38,7 +19,7 @@ export const Recovery: React.FC = () => {
       trace.push({ agent: 'WEBHOOK', output: 'Payment event received.', reasoning: 'Incoming webhook.', timestamp });
       
       if (evt.currentStage !== 'WEBHOOK') {
-        trace.push({ agent: 'FAILURE CLASSIFIER', output: evt.rootCause, reasoning: 'Automated classification based on error codes.', timestamp });
+        trace.push({ agent: 'FAILURE CLASSIFIER', output: evt.rootCause, reasoning: 'Classification confidence: HIGH.', timestamp });
       }
       if (['PREDICTOR', 'AGENT', 'RISK_GUARD', 'BRANCH', 'OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
         trace.push({ agent: 'RECOVERY PREDICTOR', output: `${evt.recoveryProbability}% recovery probability`, reasoning: 'Model evaluation of similar patterns.', timestamp });
@@ -47,7 +28,7 @@ export const Recovery: React.FC = () => {
         trace.push({ agent: 'AI RECOVERY AGENT', output: evt.recommendedAction, reasoning: 'Optimal action identified.', timestamp });
       }
       if (['RISK_GUARD', 'BRANCH', 'OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
-        trace.push({ agent: 'RISK GUARD', output: evt.isBlockedByRisk ? 'BLOCKED' : 'APPROVED', reasoning: evt.isBlockedByRisk ? 'Risk limit exceeded.' : 'Within policy bounds.', timestamp });
+        trace.push({ agent: 'RISK GUARD', output: evt.isBlockedByRisk ? 'VETOED' : 'APPROVED', reasoning: evt.isBlockedByRisk ? 'Risk limit exceeded.' : 'Within policy bounds.', timestamp });
       }
       if (['OUTCOME', 'DASHBOARD'].includes(evt.currentStage)) {
         trace.push({ agent: 'OUTCOME', output: evt.outcomeStatus.replace('_', ' '), reasoning: 'Final state reached.', timestamp });
@@ -81,6 +62,8 @@ export const Recovery: React.FC = () => {
   }, [activeEvents]);
 
   const activeDecision = activeEvents.length > 0 ? activeEvents[activeEvents.length - 1] : null;
+  const processedCount = activeEvents.filter(e => e.currentStage === 'DASHBOARD').length;
+  const BATCH_TARGET = 20;
 
   return (
     <div style={{ maxWidth: '1500px', width: '100%', margin: '0 auto' }}>
@@ -94,22 +77,22 @@ export const Recovery: React.FC = () => {
         <div className="header-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div className="engine-status" style={{ margin: 0 }}>
-              <div className="status-dot" style={{ backgroundColor: isRunning ? 'var(--sage)' : 'var(--muted)' }}></div>
-              <span style={{ color: isRunning ? 'var(--text)' : 'var(--muted)' }}>
-                {isRunning ? 'LIVE' : 'IDLE'}
+              <div className="status-dot" style={{ backgroundColor: (isRunning && !isPaused) ? 'var(--sage)' : isPaused ? 'var(--gold)' : 'var(--muted)' }}></div>
+              <span style={{ color: (isRunning && !isPaused) ? 'var(--text)' : 'var(--muted)' }}>
+                {isRunning && !isPaused ? 'LIVE' : isPaused ? 'PAUSED' : 'IDLE'}
               </span>
             </div>
             <div className="env-label">DEMO / SIMULATED</div>
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
             <button className="secondary-btn" onClick={handleReset}>RESET DEMO</button>
-            <button 
-              className="primary-btn" 
-              onClick={() => setIsRunning(true)}
-              disabled={isRunning || processedCount >= BATCH_TARGET}
-            >
-              {processedCount >= BATCH_TARGET ? 'RUN BATCH AGAIN' : isRunning ? 'PROCESSING BATCH...' : 'RUN RECOVERY BATCH'}
-            </button>
+            {!isRunning ? (
+              <button className="primary-btn" onClick={startSimulation}>RUN LIVE BATCH</button>
+            ) : isPaused ? (
+              <button className="primary-btn" onClick={resumeSimulation}>RESUME BATCH</button>
+            ) : (
+              <button className="primary-btn" onClick={pauseSimulation}>PAUSE BATCH</button>
+            )}
           </div>
         </div>
       </header>
