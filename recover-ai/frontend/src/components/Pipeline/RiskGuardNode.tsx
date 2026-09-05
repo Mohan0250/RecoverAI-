@@ -22,15 +22,23 @@ export const RiskGuardNode: React.FC<{ activeEvents: PipelineEvent[] }> = ({ act
       <p className="node-desc">Demo Policy Guard</p>
 
       {isActive && activeEvent && (
-        <div style={{ width: '100%', textAlign: 'left', marginTop: '16px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '12px' }}>
-            <span style={{ color: 'var(--muted)' }}>Decision:</span>
-            <span className="td-mono" style={{ color: isBlocked ? 'var(--rust)' : 'var(--sage)', fontWeight: 'bold' }}>
+        <div style={{ width: '100%', textAlign: 'left', marginTop: '16px', borderTop: '1px solid var(--border)', paddingTop: '16px', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <span style={{ color: 'var(--muted)' }}>RETRY COUNT</span>
+            <span style={{ color: 'var(--text)' }}>{isBlocked ? '3 / 3' : '2 / 3'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <span style={{ color: 'var(--muted)' }}>24H WINDOW</span>
+            <span style={{ color: 'var(--text)' }}>ACTIVE</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+            <span style={{ color: 'var(--muted)' }}>DECISION</span>
+            <span style={{ color: isBlocked ? 'var(--rust)' : 'var(--sage)', fontWeight: 'bold' }}>
               {isBlocked ? 'BLOCKED' : 'APPROVED'}
             </span>
           </div>
           {isBlocked && (
-            <div style={{ fontSize: '10px', color: 'var(--rust)', marginTop: '4px' }}>Maximum retry ceiling reached.</div>
+            <div style={{ color: 'var(--rust)', marginTop: '8px', textAlign: 'right' }}>NO FURTHER RETRY</div>
           )}
         </div>
       )}

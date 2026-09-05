@@ -13,16 +13,18 @@ export const RecoveryPipelineMap: React.FC = () => {
 
   useEffect(() => {
     activeEvents.forEach(evt => {
-      // Map stages to approximate Y pixel offsets inside the container
+      // Map stages to exact Y pixel offsets in the connecting lane above the nodes
+      // Each node container is 120px tall (90px node + 30px gap)
+      // We want the token to rest on the connector gap (-30px above the node top)
       const stageOffsets: Record<string, number> = {
-        'WEBHOOK': 0,
-        'CLASSIFIER': 130,
-        'PREDICTOR': 260,
-        'AGENT': 390,
-        'RISK_GUARD': 550,
-        'BRANCH': 680,
-        'OUTCOME': 800,
-        'DASHBOARD': 950
+        'WEBHOOK': 0, // Starts above webhook
+        'CLASSIFIER': 120, // Above classifier
+        'PREDICTOR': 240, // Above predictor
+        'AGENT': 360,     // Above agent
+        'RISK_GUARD': 480, // Above risk guard
+        'BRANCH': 600,    // Above decision
+        'OUTCOME': 720,   // Above outcome
+        'DASHBOARD': 840  // Above dashboard
       };
 
       const targetY = stageOffsets[evt.currentStage] || 0;
@@ -30,10 +32,33 @@ export const RecoveryPipelineMap: React.FC = () => {
     });
   }, [activeEvents]);
 
+  const primaryEvent = activeEvents[0];
+
   return (
     <section className="pipeline-section" ref={containerRef}>
-      <h3 className="panel-header" style={{ alignSelf: 'flex-start', marginBottom: 0 }}>LIVE RECOVERY PIPELINE</h3>
       
+      {/* Live State Status Line */}
+      <div style={{ position: 'relative', zIndex: 20, backgroundColor: 'var(--ink)', border: '1px solid var(--border)', padding: '8px 16px', borderRadius: '4px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--muted)' }}>
+        <span style={{ color: 'var(--gold)' }}>LIVE EVENT</span>
+        {primaryEvent ? (
+          <>
+            <span style={{ color: 'var(--border-focus)' }}>→</span>
+            <span style={{ color: 'var(--text)' }}>{primaryEvent.id}</span>
+            <span style={{ color: 'var(--border-focus)' }}>→</span>
+            <span>{primaryEvent.rootCause}</span>
+            <span style={{ color: 'var(--border-focus)' }}>→</span>
+            <span>{primaryEvent.recoveryProbability}% RECOVERY</span>
+            <span style={{ color: 'var(--border-focus)' }}>→</span>
+            <span style={{ color: 'var(--text)' }}>{primaryEvent.currentStage}</span>
+          </>
+        ) : (
+          <>
+            <span style={{ color: 'var(--border-focus)' }}>→</span>
+            <span>AWAITING NEXT EVENT</span>
+          </>
+        )}
+      </div>
+
       {/* Background connecting spine */}
       <div className="pipeline-spine"></div>
 

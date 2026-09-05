@@ -160,10 +160,10 @@ button {
   min-width: 0;
   max-width: 1500px;
   margin: 0 auto;
-  padding: 40px 48px;
+  padding: 32px 48px;
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: 32px;
 }
 
 @media (max-width: 1024px) {
@@ -268,7 +268,7 @@ button {
   align-items: center;
   position: relative;
   width: 100%;
-  padding: 40px 0;
+  padding: 16px 0;
 }
 
 .pipeline-spine {
@@ -289,20 +289,21 @@ button {
   width: 100%;
   position: relative;
   z-index: 10;
-  margin: 32px 0;
+  margin: 15px 0; /* 30px connector gap total */
 }
 
 .pipeline-node {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  padding: 20px;
+  padding: 16px 20px;
   max-width: 420px;
   width: min(420px, calc(100vw - 40px));
+  min-height: 90px;
   border-radius: 4px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
   transition: all 0.3s ease;
   position: relative;
 }
@@ -340,19 +341,19 @@ button {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--muted);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .node-title {
-  font-size: 13px;
+  font-family: var(--font-sans);
+  font-size: 14px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: var(--text);
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .node-desc {
+  font-family: var(--font-sans);
   font-size: 12px;
   color: var(--muted);
   margin-bottom: 12px;
@@ -366,6 +367,7 @@ button {
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 2px;
+  align-self: flex-start;
 }
 
 .node-value.highlight { color: var(--gold); border-color: var(--gold); }
@@ -386,20 +388,20 @@ button {
 
 .token-card {
   background-color: var(--surface-raised);
-  border: 1px solid var(--border-focus);
-  padding: 8px 12px;
-  border-radius: 4px;
+  border: 1px solid var(--gold);
+  padding: 6px 10px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-  min-width: 140px;
+  align-items: flex-start;
+  gap: 2px;
+  width: 130px;
+  box-shadow: none;
 }
 
-.token-id { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
-.token-amount { font-family: var(--font-mono); font-size: 12px; color: var(--text); font-weight: 700; }
-.token-cause { font-size: 10px; color: var(--gold); text-transform: uppercase; }
+.token-id { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.token-amount { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+.token-cause { font-family: var(--font-mono); font-size: 11px; color: var(--gold); text-transform: uppercase; }
 
 /* === DECISION BRANCH === */
 .decision-branch-container {

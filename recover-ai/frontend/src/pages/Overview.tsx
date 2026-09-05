@@ -49,7 +49,16 @@ export const Overview: React.FC = () => {
       </section>
 
       {/* PIPELINE VISUALIZATION */}
-      <RecoveryPipelineMap />
+      <section className="panel" style={{ padding: '32px 0 0 0', overflow: 'hidden' }}>
+        <div style={{ padding: '0 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 className="panel-header" style={{ marginBottom: 0, borderBottom: 'none' }}>LIVE RECOVERY PIPELINE</h3>
+          <div className="agent-live-indicator" style={{ marginBottom: 0 }}>
+            <div className="status-dot"></div>
+            LIVE 128 EVENTS
+          </div>
+        </div>
+        <RecoveryPipelineMap />
+      </section>
 
       {/* BOTTOM GRID */}
       <div className="dashboard-grid">

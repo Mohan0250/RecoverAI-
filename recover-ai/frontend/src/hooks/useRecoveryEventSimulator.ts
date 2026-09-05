@@ -81,12 +81,59 @@ export function useRecoveryEventSimulator(enabled: boolean = true) {
   useEffect(() => {
     if (!enabled) return;
     const interval = setInterval(() => {
-      if (Math.random() > 0.6) {
-        addEvent();
-      }
-    }, 4000);
+      setActiveEvents(current => {
+        // Only add if we have fewer than 3 events
+        if (current.length >= 3) return current;
+        if (Math.random() > 0.3) {
+          // Add event synchronously within the setState to guarantee accurate count
+          const isRiskBlocked = Math.random() < 0.1;
+          const isNotify = Math.random() < 0.2;
+          const isAlternative = Math.random() < 0.2 && !isNotify;
+          
+          let branch: 'RETRY' | 'NOTIFY' | 'ALTERNATIVE' = 'RETRY';
+          let outcomeStatus: 'RECOVERED' | 'NOT_RECOVERED' | 'BLOCKED' | 'SCHEDULED' = 'RECOVERED';
+          let cause = 'Bank timeout';
+          let action = 'Retry in 5 minutes';
+
+          if (isRiskBlocked) {
+            outcomeStatus = 'BLOCKED';
+            cause = 'Risk block';
+            action = 'Do not retry';
+          } else if (isNotify) {
+            branch = 'NOTIFY';
+            cause = 'Insufficient funds';
+            action = 'Notify customer';
+            outcomeStatus = 'NOT_RECOVERED';
+          } else if (isAlternative) {
+            branch = 'ALTERNATIVE';
+            cause = 'Issuer decline';
+            action = 'Suggest UPI';
+          }
+
+          if (!isRiskBlocked && branch === 'RETRY') {
+            outcomeStatus = Math.random() > 0.8 ? 'NOT_RECOVERED' : 'RECOVERED';
+          }
+
+          const newEvent: PipelineEvent = {
+            id: `pay_demo_${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
+            amount: Math.floor(Math.random() * 15000) + 500,
+            rootCause: cause,
+            recoveryProbability: isRiskBlocked ? 12 : Math.floor(Math.random() * 40) + 50,
+            recommendedAction: action,
+            branch,
+            outcomeStatus,
+            currentStage: 'WEBHOOK',
+            startTime: Date.now(),
+            stageProgress: 0,
+            isBlockedByRisk: isRiskBlocked
+          };
+          return [...current, newEvent];
+        }
+        return current;
+      });
+    }, 2500);
     return () => clearInterval(interval);
-  }, [enabled, addEvent]);
+  }, [enabled]);
 
   return { activeEvents, triggerEvent: addEvent };
 }
